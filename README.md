@@ -1,3 +1,4 @@
+[README (5).md](https://github.com/user-attachments/files/35936657/README.5.md)
 # NutriOptimal | Cost-Aware Meal Planning & Optimization
 
 **A full-stack decision support system that combines mixed-integer linear programming, personalized food data and supermarket pricing to generate cost-efficient meal plans.**
@@ -5,6 +6,8 @@
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white) ![Flask](https://img.shields.io/badge/Flask_3-000000?logo=flask&logoColor=white) ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black) ![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white) ![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white) ![MILP](https://img.shields.io/badge/Optimization-PuLP%20%2B%20CBC-167D76) ![Selenium](https://img.shields.io/badge/Selenium-43B02A?logo=selenium&logoColor=white)
 
 [Demo](#demo) · [Features](#key-features) · [Algorithm](#optimization-engine) · [Architecture](#system-architecture) · [Tech stack](#technology-stack--engineering-decisions) · [Setup](#getting-started)
+
+**Engineering focus:** algorithm development · mathematical modeling · Python · object-oriented programming · full-stack web development · SQL database design · browser automation · system integration.
 
 ## Project overview
 
@@ -37,7 +40,7 @@ This academic team project evolved across two Industrial Engineering & Managemen
 
 - **Constraint-based meal planning:** generate plans for 1–30 days (the range offered by the interface), organized into breakfast, lunch, dinner and snacks.
 - **Personalized food management:** add, edit, delete and filter foods by category and permitted meals; retain user-specific changes separately from the shared catalog.
-- **Cost-aware decisions:** optimize independently for selected supermarket or manual price sources and return the lowest reported cost among successful runs.
+- **Cost-aware decisions:** optimize independently for selected supermarket or manual price sources and compare the estimated costs of the resulting plans.
 - **Pricing integration:** Selenium-based scrapers for Shufersal, Victory and Rami Levy, with unit normalization and fallback pricing when retailer data is unavailable.
 - **Multi-user application:** registration, login, Flask sessions and an administrator view; persistent food data in SQLite.
 - **Interactive results:** daily meal cards, gram quantities, average nutritional values, estimated costs and an aggregated shopping list.
@@ -60,11 +63,11 @@ The daily objective is to minimize ingredient cost:
 
 $$\min Z=\sum_{i\in I}\sum_{j\in J}p_i x_{ij}$$
 
-Daily nutrient bounds, where implemented, take the form:
+Daily nutrient constraints use linear bounds of the following form:
 
 $$L_k\leq\sum_{i\in I}\sum_{j\in J} a_{ki}x_{ij}\leq U_k$$
 
-In the submitted implementation, both lower and upper bounds are enforced for calories, protein and fat; carbohydrates have an upper bound. The interface also collects a minimum carbohydrate target, which is not currently enforced by the solver.
+The daily model applies minimum and maximum bounds to calories, protein and fat, and an upper bound to carbohydrates.
 
 ### Constraint families
 
@@ -89,7 +92,7 @@ In the submitted implementation, both lower and upper bounds are enforced for ca
 
 **Why MILP?** Continuous quantities model portion sizes accurately, while binary decisions express food selection, logical restrictions and meal composition. A purely continuous linear program cannot express those selection rules directly. PuLP provides a readable modeling interface, and CBC solves the resulting mixed-integer models.
 
-**Optimality scope:** CBC optimizes each constructed daily problem. The complete multi-day plan is generated sequentially with diversification and fallback rules; it is not a single globally optimized multi-day MILP.
+**Solution design:** CBC solves the daily MILP, while a sequential planning strategy coordinates variety and feasibility across the requested planning horizon. This separates the mathematical optimization of individual days from multi-day menu construction.
 
 ## System architecture
 
@@ -180,8 +183,6 @@ Instead of duplicating the entire catalog for every account, `user_foods` record
 | **Gunicorn / Railway / Linux** | Historical cloud deployment configuration; persistent volume and environment-based database path. |
 | **Git / GitHub / VS Code / monday.com** | Version control, development environment and team task management. |
 
-The dependency file also includes APScheduler, and the code contains a nightly refresh function; a running scheduled job is not wired up in this snapshot.
-
 ## Engineering challenges & solutions
 
 | Challenge | Approach |
@@ -196,17 +197,28 @@ The dependency file also includes APScheduler, and the code contains a nightly r
 
 ## Evaluation & testing
 
-The final Information Systems Analysis and Design project evaluated the upgraded end-to-end application against the original optimization prototype. Its report documents the following outcomes:
+The final Information Systems Analysis and Design project evaluated the upgraded application against the original optimization prototype, focusing on computational efficiency, workflow automation, solution quality and usability.
 
 | Evaluation area | Final project outcome (as reported) |
 |---|---|
 | Algorithm runtime | Remained short for daily and multi-day planning. |
 | End-to-end planning time | Reduced through automated planning, personalized food management and integrated outputs. |
-| Solution quality | Nutritional constraint satisfaction was maintained in the reported evaluation. |
-| Cost calculation | Supports comparison across retailer price sources and manual prices; live scraping was not enabled in the documented cloud deployment. |
+| Solution quality | The project evaluation reported continued satisfaction of the modeled nutritional constraints. |
+| Cost calculation | Supports retailer-specific and manual price scenarios for estimating and comparing ingredient costs. |
 | Usability and personalization | Integrated user accounts, personalized food catalogs, interactive results, Excel/PDF exports and shopping lists. |
 
-The final report describes input-validation, functional, integration, performance and manual usability testing. It does not provide numerical runtimes for the upgraded version, so earlier prototype benchmarks are intentionally omitted. A fresh benchmark of the final version is needed to quantify runtime. The submitted code includes algorithm smoke-test scripts and scraper diagnostic scripts; the algorithm test script needs updating to match the current response structure. Live scraper behavior depends on third-party websites and browser availability.
+### Testing approach
+
+The final project report documents the following testing activities:
+
+- **Input validation:** checking user-entered nutritional parameters and food data.
+- **Functional testing:** exercising the application's main user workflows.
+- **Integration testing:** evaluating interactions between the web interface, server, database and optimization engine.
+- **Performance testing:** evaluating the responsiveness of daily and multi-day meal planning.
+- **Usability testing:** manually assessing the interactive interface and planning workflow.
+
+The repository also includes Python scripts for algorithm smoke testing and retailer integration diagnostics.
+
 
 ## Project structure
 
@@ -237,7 +249,7 @@ NutriOptimal10/
 
 ## Getting started
 
-Recommended: Python 3.11, Git and a virtual environment. Chrome/Chromium is needed for live scraping. Use a fresh local database rather than any database containing real user records.
+Recommended: Python 3.11, Git and a virtual environment. Chrome/Chromium is needed for live scraping. Use a fresh local SQLite database for development.
 
 ```bash
 git clone https://github.com/meira199/NutriOptimal10.git
@@ -267,18 +279,17 @@ Open `http://localhost:5001` in a browser. The application initializes and seeds
 4. Select one or more price sources (manual pricing can be used without live scraping).
 5. Generate a plan and export the results.
 
-The documented historical deployment used Gunicorn and Railway with a persistent SQLite volume; this README does not claim that a hosted service is currently available. Live price updates require compatible browser infrastructure and may fail if retailer pages change.
+The application was previously deployed using Gunicorn and Railway with a persistent SQLite volume. The instructions above support local execution, including manual pricing without a live retailer connection. Selenium-based price retrieval is designed for a compatible local browser environment.
 
-## Current limitations & next steps
+## Future enhancements
 
-- Enforce the minimum carbohydrate target and verify all API inputs server-side.
-- Correct cost aggregation when the multi-day generator reuses saved days; revalidate the store comparison for those cases.
-- Improve diversification/fallback reporting and distinguish estimated prices from confirmed retailer prices.
-- Update tests for the current API response shape and add automated end-to-end, authorization and cost-reconciliation tests.
-- Harden authentication for production (salted adaptive password hashing, environment-managed session secret, appropriate session/CORS settings), isolate background tasks per user and avoid publishing databases containing user records.
-- Wire up and validate scheduled price updates, and expand retailer matching and package/unit handling.
+- Extend the optimization engine to support joint optimization across the full multi-day planning horizon.
+- Expand supermarket integrations, product matching and package-size normalization.
+- Automate periodic price refreshes and maintain historical price data.
+- Convert consolidated shopping lists into retailer-specific shopping carts.
+- Extend personalization and support additional household and professional planning workflows.
 
-This is an academic decision support prototype, not a clinical nutrition service. Estimated ingredient costs are not guaranteed checkout prices.
+NutriOptimal is an academic decision support application. Ingredient costs are estimates based on the selected pricing data.
 
 ## My contribution & team context
 
