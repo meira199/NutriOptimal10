@@ -349,8 +349,16 @@ NutriOptimal is an academic decision support application. Ingredient costs are e
 
 ## My contribution & team context
 
-**Meira Rappaport — algorithm development, software development leadership, requirements analysis and software architecture design.**
+**Meira Rappaport — Algorithm Development, Web Application Integration, Collaborative Software Development, Requirements Analysis and Software Architecture Design.**
 
-In the Operations Research stage, I was responsible for developing the optimization algorithm. In the subsequent Information Systems project, I led code development, requirements analysis and software architecture design, working with teammates on the full system lifecycle. The team produced requirements, UML use-case/activity/communication diagrams, an ERD, implementation, testing and project documentation.
+My individual contributions across the two project stages included:
 
-Developed as a collaborative academic project in Industrial Engineering & Management at Azrieli College of Engineering, Jerusalem. The two course stages involved different team compositions; the work is credited to the respective project teams.
+- **Algorithm Development:** Designed and implemented the nutritional optimization algorithm in Python, combining mathematical optimization, iterative multi-day meal planning and diversification logic.
+- **Algorithm-to-Web Integration:** Connected the optimization engine to the web application, enabling users to submit planning parameters and receive computed meal plans through the website.
+- **Frontend Collaboration:** Worked with the initial web interface developed by a teammate, reviewed and corrected HTML code, and helped integrate and improve the user interface.
+- **Software Development and Debugging:** Used Visual Studio Code (VS Code) to review and modify existing code, implement additional functionality, troubleshoot issues and integrate application components.
+- **Information Systems Design:** Contributed to requirements analysis and software architecture design throughout the system development lifecycle.
+
+The team collaboratively produced requirements documentation, UML use-case, activity and communication diagrams, an ERD, software implementation, testing and project documentation.
+
+Developed as a collaborative academic project in Industrial Engineering & Management at Azrieli College of Engineering, Jerusalem. The two course stages involved different team compositions, with contributions credited to the respective project teams.
