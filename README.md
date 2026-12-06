@@ -1,4 +1,4 @@
-[README (5).md](https://github.com/user-attachments/files/35936657/README.5.md)
+[Uploading README (6).md…]()
 # NutriOptimal | Cost-Aware Meal Planning & Optimization
 
 **A full-stack decision support system that combines mixed-integer linear programming, personalized food data and supermarket pricing to generate cost-efficient meal plans.**
@@ -81,18 +81,72 @@ The daily model applies minimum and maximum bounds to calories, protein and fat,
 | Within-day variety | A binary indicator prevents a food from appearing in both breakfast and dinner |
 | Across-day variety | Restrictions on previously used foods and exclusion constraints on previously generated main-meal combinations |
 
-### Multi-day solution strategy
+### Multi-day solution strategy: three-stage diversification
 
-1. Normalize food nutrition and prices from per-100-g values to per-gram coefficients; construct category sets, meal eligibility mappings and a food index.
-2. Build a daily MILP using PuLP and solve with CBC; accept a new daily solution only when the solver reports optimal status.
-3. Update the eligible food sets using earlier meals; avoid repeating selected non-vegetable foods in the same main meal, previous lunch vegetables and previous snacks, subject to the implemented rules.
-4. Add no-repeat constraints for saved main-meal combinations. For a previously selected set $S$, the constraint has the form $\sum_{i\in S}y_{ij}\leq |S|-1$.
-5. If diversification makes the next daily model infeasible, restore the original eligibility sets and retry. If a solution still cannot be found, reuse feasible saved days to fill the remaining horizon, or return an error if none exists.
-6. Calculate nutritional summaries and return the structured plan. The orchestration layer repeats this process for each selected pricing source.
+The central algorithmic challenge is not simply finding a low-cost menu for one day, but constructing a diverse plan for an entire planning horizon. The original Operations Research design uses three successive stages, moving from strict ingredient-level diversity to combination-level diversity and finally to reuse of feasible daily menus. The Information Systems implementation integrates this approach into `MenuOptimizer.generate_menu()`.
 
-**Why MILP?** Continuous quantities model portion sizes accurately, while binary decisions express food selection, logical restrictions and meal composition. A purely continuous linear program cannot express those selection rules directly. PuLP provides a readable modeling interface, and CBC solves the resulting mixed-integer models.
+**Initialization.** Normalize nutrition and price data from per-100-g values to per-gram coefficients. Build category sets, meal-specific eligibility sets and a food-to-index dictionary. Preserve a copy of the original eligibility sets for later retries.
 
-**Solution design:** CBC solves the daily MILP, while a sequential planning strategy coordinates variety and feasibility across the requested planning horizon. This separates the mathematical optimization of individual days from multi-day menu construction.
+#### Stage 1 — Daily MILP with ingredient-level diversification
+
+1. Build a daily MILP and solve it using CBC to minimize ingredient cost under the nutritional, portion-size and meal-composition constraints.
+2. Store each optimal daily menu and its main-meal food combinations.
+3. Exclude previously selected non-vegetable foods from the same main-meal slot on subsequent days (the final implementation also treats carrots as an exclusion). Exclude vegetables used at the previous lunch and all foods used in the previous snack meal from their corresponding slots.
+4. Rebuild and solve the daily MILP with the updated eligibility sets. Continue until the requested number of days is reached or the next daily problem has no optimal solution.
+
+For example, if chicken is selected for lunch on day one, it is excluded from the lunch eligibility set for subsequent daily solves in this stage. Vegetables are generally treated more flexibly.
+
+#### Stage 2 — Eligibility reset and combination-level diversification
+
+The original design expands the search space once ingredient-level restrictions exhaust the available options. It restores the original meal eligibility sets while retaining the history of previously generated main-meal combinations. The final implementation resets eligibility on a failed solve, reapplies the history-based restrictions and retries with the saved combination exclusions.
+
+The combination history excludes vegetables and snacks: changing only a vegetable does not qualify a previously saved main-meal combination as a new one. A binary indicator $y_{ij}$ is linked to the quantity variable $x_{ij}$ for each food-meal pair. For every nonempty saved set $S$ of non-vegetable foods in main-meal slot $j$, add a no-repeat constraint:
+
+$$\sum_{i\in S} y_{ij}\leq |S|-1$$
+
+This requires at least one food from the saved combination to be absent from that meal. For example, a saved lunch of chicken and rice cannot be reproduced simply by changing its side vegetable. This constraint-based diversification is implemented in Python on top of the daily MILP rather than delegated to the solver alone.
+
+#### Stage 3 — Feasible-day reuse and randomized diversification heuristic
+
+When new daily solutions are exhausted, the planner uses the previously generated feasible menus to complete the requested horizon rather than solving a single large joint MILP.
+
+The original algorithm also includes a randomized ordering heuristic, implemented in `shuffle_and_filter_meals()` in the repository. It:
+
+- Shuffles the pool of previously generated daily menus, with up to 100 filtering attempts.
+- Uses set intersections to reject adjacent days sharing non-vegetable foods (including proteins and carbohydrates), while permitting greater flexibility for vegetables.
+- Compares canonical day signatures to avoid identical consecutive menus during filtering.
+- If strict filtering does not produce enough days, samples from the saved pool and rejects consecutive identical day signatures during completion.
+
+The final web application's active `generate_menu()` path completes the remaining days by repeating saved feasible days after two consecutive unsuccessful solves; the randomized filtering heuristic is a separate implemented helper from the algorithm's development. If no feasible day was found, the planner returns an informative error instead.
+
+```mermaid
+flowchart TD
+    A[Normalize inputs and initialize food eligibility] --> B[Stage 1: Build and solve daily MILP]
+    B --> C{Optimal daily solution?}
+    C -->|Yes| D[Save day and main-meal combinations]
+    D --> E{Planning horizon complete?}
+    E -->|Yes| H[Calculate nutrition and format results]
+    E -->|No| F[Update food eligibility and combination constraints]
+    F --> B
+    C -->|No| G{Consecutive failed solves}
+    G -->|First failure| I[Stage 2: Reset eligibility and reapply history]
+    I --> B
+    G -->|Second failure| J{Saved feasible days available?}
+    J -->|Yes| K[Stage 3: Reuse saved days to complete plan]
+    K --> H
+    J -->|No| L[Return no-solution message]
+```
+
+The orchestration layer runs the planning process independently for each selected pricing source and compares estimated plan costs. Results are formatted into daily meals, nutrition summaries and shopping-list data.
+
+### Why this approach?
+
+- **Mathematical optimization:** continuous quantities model portion sizes, while binary decisions express food selection, logical restrictions and meal composition. PuLP constructs the model and CBC solves it.
+- **Iterative algorithm design:** repeated daily MILP solves, eligibility-set updates, saved solution history and dynamically generated exclusion constraints coordinate diversity across days.
+- **Heuristic design:** feasible-day reuse and the separately implemented randomized shuffle-and-filter strategy demonstrate how previously computed solutions can be used to extend a planning horizon.
+- **Python implementation:** object-oriented design, dictionaries for food-index lookups, set operations for exclusions and overlap detection, deep copies of saved menus and canonical signatures for duplicate detection.
+
+The daily MILP provides an optimal solution for the particular daily model when CBC reports optimal status. The multi-day strategy coordinates these daily solutions sequentially; it does not claim global optimality across the complete planning horizon.
 
 ## System architecture
 
@@ -188,7 +242,7 @@ Instead of duplicating the entire catalog for every account, `user_foods` record
 | Challenge | Approach |
 |---|---|
 | Balancing cost, nutrition and logical food rules | Combine continuous and binary variables in MILP. |
-| Avoiding monotonous multi-day plans without an enormous joint model | Generate daily solutions iteratively; constrain repeated combinations and restore eligibility when necessary. |
+| Avoiding monotonous multi-day plans without an enormous joint model | Use a three-stage strategy: daily MILP with ingredient exclusions, eligibility reset with saved combination constraints, and feasible-day reuse. A separate randomized filtering helper explores diverse day orderings. |
 | Comparing prices from heterogeneous retailer sites | Separate retailer-specific parsers; normalize unit prices and use available retailer averages or manual prices for missing data. |
 | Keeping food customizations independent across users | Store user-specific operations rather than modifying the shared catalog for ordinary edits. |
 | Avoiding blocking the UI on individual food price lookups | Run individual updates in background threads and expose task status for client-side polling. |
@@ -286,7 +340,9 @@ The application was previously deployed using Gunicorn and Railway with a persis
 - Extend the optimization engine to support joint optimization across the full multi-day planning horizon.
 - Expand supermarket integrations, product matching and package-size normalization.
 - Automate periodic price refreshes and maintain historical price data.
-- Convert consolidated shopping lists into retailer-specific shopping carts.
+- **One-click supermarket cart creation:** Once a user selects a meal plan and a preferred supermarket, automatically convert the consolidated shopping list into a retailer-specific shopping cart. Match ingredients to available products and package sizes, calculate the required purchase quantities, and add them to the selected retailer’s cart. The user can then proceed to checkout, review the order, and provide their personal, delivery and payment details directly through the retailer’s website. This feature would require integration with the retailer’s shopping-cart functionality.
+- **Recipe recommendations:** Generate or recommend recipes based on the selected meal plan, its ingredients and their quantities, including preparation instructions for each meal.
+- **Supplementary cooking ingredients:** Allow users to add ingredients needed for preparing the recommended recipes, such as spices, parsley, herbs and cooking oil, even when those items were not selected by the nutritional optimization model. Consolidate these additions into the shopping list and future supermarket cart, with updated quantities and estimated costs.
 - Extend personalization and support additional household and professional planning workflows.
 
 NutriOptimal is an academic decision support application. Ingredient costs are estimates based on the selected pricing data.
